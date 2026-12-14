@@ -141,9 +141,42 @@ value and it applies at once — no file to edit, nothing to restart.
 | **Git, Config** | name and email; open any config in the editor |
 
 Every choice is one line in `~/.local/state/rayconfig/settings` (plain
-`key=value`, readable, deletable) and is rendered to
-`dots/sway/config.d/85-settings.conf` (gitignored), so it survives updates and
-you can still read every line sway runs.
+`key=value`, readable, deletable). The settings engine, `rayconfig`, renders it
+to `dots/sway/config.d/85-settings.conf` (gitignored) and the other files a
+setting touches, so it survives updates and you can still read every line sway
+runs.
+
+### All settings: `rayconfig`
+
+The menus above are the quick path. **Super+I → All settings** (or `rayconfig`
+in a terminal) opens the full settings app: 152 settings in 21 categories plus
+per-screen settings, your own keybindings, window rules, autostart, user
+services and file associations — the breadth of KDE System Settings, without
+KDE. `/` searches every setting by name, help text or KDE page;
+**Super+I → Search all settings** does the same in fuzzel.
+
+Nothing changes until you apply. Changes are staged, `p` (or `rayconfig
+preview`) shows the exact diff of every file and every command, `a` applies
+them, and every apply keeps a backup. If any step fails, everything is put
+back. `u` (or `rayconfig undo windows`) undoes one category's last change.
+Settings that touch the system (computer name, time zone, lid and power
+button, battery charge limit, DNS, Bluetooth…) are marked *administrator*
+and are only applied with `rayconfig apply --admin`, through sudo.
+
+```sh
+rayconfig search lid            # find a setting
+rayconfig set gaps=8 cursor_size=32
+rayconfig preview               # exact before/after
+rayconfig apply                 # backup, apply, roll back on failure
+rayconfig undo windows          # put a category back
+rayconfig export > me.profile   # portable settings; --machine adds screens, hostname…
+rayconfig import me.profile     # on another machine, then preview and apply
+rayconfig inventory             # read-only: what this machine has
+```
+
+What maps to which KDE page, what is a deliberate gap and how each was tested
+is in [docs/parity.md](docs/parity.md). The engine is Rust with no crates,
+built by the installer; it does not read or need any KDE configuration.
 
 ## Omarchy, feature by feature
 
@@ -259,7 +292,10 @@ themes/                    palette files + generated wallpaper JPEGs
 data/emoji.txt             the emoji picker's list
 tools/make-wallpaper.py    dev tool: the Sun recoloured from a palette
 tools/sdo-sun-171.png      NASA/SDO image of the Sun, grayscale, the wallpaper's source
+settings/                  rayconfig, the settings engine and app (Rust, no crates)
+docs/parity.md             KDE System Settings parity matrix (generated)
 test/smoke.sh              dependency-free smoke test
+test/arch-container.sh     end-to-end test in a throwaway Arch container
 ```
 
 muhfm and solarvim are their own repos, cloned to `~/.local/share/` and kept
@@ -292,7 +328,7 @@ ray edit          # open the repo in solarvim
 
 ## Working on the repo
 
-Read `CLAUDE.md` (also linked as `AGENTS.md`) before changing anything. It has
+Read `AGENTS.md` (`CLAUDE.md` points to it) and `TASKS.md` before changing anything. It has
 the ethos, the non-negotiables, the landmines already hit, and the exact
 verification commands. Do not "improve" the design by adding plugins, a bar
 framework, AUR packages or a second source of truth for colour.
