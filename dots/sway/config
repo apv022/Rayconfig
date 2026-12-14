@@ -9,6 +9,9 @@ include /etc/sway/config.d/*
 
 # notifications
 exec mako
+# password prompts for apps that ask for administrator rights (pkexec, GParted,
+# disk tools); without an agent they fail silently
+exec sh -c 'for a in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1; do [ -x "$a" ] && exec "$a"; done'
 # `ray startup`: idle (screensaver 4 min, lock 5, screen off 10, lock before
 # sleep; Super+Ctrl+I pauses it), clipboard history, night light, a hello
 exec sh -c 'sleep 2; exec ~/.local/bin/ray startup'

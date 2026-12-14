@@ -17,7 +17,11 @@ pipewire
 pipewire-pulse
 wireplumber
 xdg-desktop-portal-wlr
+# light/dark for websites and GTK apps, and the file chooser (screen sharing is wlr's)
+xdg-desktop-portal-gtk
 polkit
+# the password prompt when an app asks for administrator rights
+polkit-gnome
 iw
 git
 xdg-utils

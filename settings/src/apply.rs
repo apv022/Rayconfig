@@ -197,7 +197,7 @@ pub fn render_preview(env: &Env, p: &Plan) -> String {
         for n in &g.notes {
             o.push_str(&format!("note: {}\n", n));
         }
-        if !g.hooks.is_empty() && env.sway_live() && !g.steps.is_empty() {
+        if !g.hooks.is_empty() && env.sway_live() && g.has_work() {
             let hs: Vec<String> = g.hooks.iter().map(|h| h.join(" ")).collect();
             o.push_str(&format!("then reload: {}\n", hs.join("; ")));
         }
@@ -733,7 +733,7 @@ pub fn apply(env: &Env, plan: &Plan, o: &Opts) -> Result<Report, String> {
     if !o.no_hooks && env.sway_live() {
         let mut seen = BTreeSet::new();
         for g in &plan.groups {
-            if g.steps.is_empty() || rep.failed.iter().any(|(a, _)| *a == g.adapter) || rep.skipped_admin.contains(&g.adapter) {
+            if !g.has_work() || rep.failed.iter().any(|(a, _)| *a == g.adapter) || rep.skipped_admin.contains(&g.adapter) {
                 continue;
             }
             for h in &g.hooks {

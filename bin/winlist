@@ -1,5 +1,5 @@
 #!/bin/sh
-# winlist — Alt-Tab, but it is fuzzel and forty lines of awk.
+# winlist — Alt-Tab, but it is fuzzel and a few lines of awk.
 #
 #   winlist        pick a window, focus it
 set -eu
@@ -10,21 +10,23 @@ command -v fuzzel >/dev/null 2>&1 || exit 1
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
-# One JSON object per line, then pull the three fields we care about. Sway
-# emits stable field order, so a line is one container.
+# sway prints the tree one key per line, and in a window "id" and "name" come
+# before "app_id" (or, for X11 windows, before window_properties' "class"),
+# with an empty "nodes" between. So the last id and name seen belong to it.
 swaymsg -t get_tree -r |
-	sed 's/},{/}\n{/g' |
 	awk '
-	{
-		id = ""; app = ""; name = ""
-		if (match($0, /"id":[0-9]+/))            id   = substr($0, RSTART + 5,  RLENGTH - 5)
-		if (match($0, /"app_id":"[^"]*"/))       app  = substr($0, RSTART + 10, RLENGTH - 11)
-		if (match($0, /"name":"[^"]*"/))         name = substr($0, RSTART + 8,  RLENGTH - 9)
-		if (id != "" && app != "" && name != "") {
-			gsub(/\t/, " ", name)
-			printf "%s\t%s  %s\n", id, app, name
-		}
-	}' >"$tmp"
+	function val(s) {
+		sub(/^[^:]*: */, "", s); sub(/,$/, "", s)
+		if (s ~ /^"/) { s = substr(s, 2, length(s) - 2); gsub(/\\"/, "\"", s) }
+		gsub(/\t/, " ", s)
+		return s
+	}
+	function emit(app) { if (id != "" && app != "") printf "%s\t%s  %s\n", id, app, name; id = ""; x11 = 0 }
+	/^ *"id": /     { id = val($0); x11 = 0; next }
+	/^ *"name": /   { name = val($0); next }
+	/^ *"app_id": / { a = val($0); if (a == "null") x11 = 1; else emit(a); next }
+	/^ *"class": /  { if (x11) emit(val($0)); next }
+	' >"$tmp"
 
 [ -s "$tmp" ] || exit 0
 

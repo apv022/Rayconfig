@@ -235,10 +235,15 @@ one script in `bin/`, or one line of config.
 | imv, mpv as defaults | same, via `xdg-mime` | Settings → Default apps |
 | btop themed | rendered from the palette | `Super+Shift+Escape` |
 | bash with prompt and aliases | `dots/shell/rc.sh`, one line in `~/.bashrc` | `fm` cds where you quit muhfm |
-| omarchy-update, firmware, restart pieces | `ray update` (Arch + rayconfig + solarvim + muhfm), `fwupd`, `ray restart` | Menu → Update |
+| omarchy-update, firmware, restart pieces | `ray update` (Arch + rayconfig + solarvim + muhfm), `fwupd`, `ray restart`; stops when the system disk has under 2 GiB free, keeps one older version of each package | Menu → Update |
 | Wi-Fi, Bluetooth, audio, monitors, power, DNS, timezone, password | TUIs and pickers | `Super+I` |
 | fingerprint (fprintd) | enroll + PAM for sudo and swaylock | Settings → Fingerprint |
 | autologin | getty drop-in on tty1 | Settings → Autologin |
+| polkit agent (admin password dialog for apps) | `polkit-gnome`, started by sway | `dots/sway/config` |
+| websites and apps follow light/dark | `xdg-desktop-portal-gtk` reads the theme's colour scheme | `bin/theme` |
+| udiskie automount | off by default; one switch installs and starts it | Settings → USB drives |
+| clamshell mode (lid closed on an external screen) | the laptop panel turns off and back on with the lid | `ray _lid` |
+| new terminal in the current folder | `Super+Shift+Return`, or `Ctrl+Shift+N` inside foot | `ray _term_here` |
 | low battery warning | critical notification at 10% | `bin/status` |
 | hibernate in the power menu | shown when swap exists | `Super+Escape` |
 | AUR helpers + AUR packages | official repos only | |

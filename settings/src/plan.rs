@@ -59,6 +59,11 @@ pub struct Group {
 }
 
 impl Group {
+    /// Something to do: files or commands, or, for settings that live only in
+    /// the state file (read by `ray`), the reload that makes them take effect.
+    pub fn has_work(&self) -> bool {
+        !self.steps.is_empty() || (self.adapter == Adapter::State && !self.hooks.is_empty())
+    }
     fn new(a: Adapter) -> Group {
         Group {
             adapter: a,
@@ -1009,6 +1014,9 @@ fn state_hooks(cx: &Cx, g: &mut Group) {
     }
     if cx.changed("clip_max") {
         g.hook(&[&ray, "_clipboard"]);
+    }
+    if cx.changed("automount") {
+        g.hook(&[&ray, "_automount"]);
     }
     if cx.any_changed(&["bar_battery", "bar_cpu", "clock_format", "battery_warn"]) {
         g.notes.push("the bar picks this up on its next tick".into());

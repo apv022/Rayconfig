@@ -580,7 +580,7 @@ settings() {
 	case ${1:-} in '') ;; *) "s_$1"; return ;; esac
 	submenu "Settings" \
 		'Search all settings|s_search' 'All settings|s_all' 'Wi-Fi|s_wifi' 'Bluetooth|s_bluetooth' 'Sound|s_sound' 'Display|s_display' 'Keyboard|s_keyboard' \
-		'Mouse & touchpad|s_mouse' 'Idle & lock|s_idle' 'Night light|s_nightlight' 'Power profile|s_power' \
+		'USB drives|s_drives' 		'Mouse & touchpad|s_mouse' 'Idle & lock|s_idle' 'Night light|s_nightlight' 'Power profile|s_power' \
 		'Appearance|menu_style' 'Region & time|s_region' 'Network|s_network' 'Security|s_security' \
 		'Defaults|s_defaults_menu' 'Git name & email|s_git' 'Edit a config|s_config' \
 		'Updates|menu_update' 'System monitor|s_monitor' 'Ask an agent|ask'
@@ -935,8 +935,18 @@ update() {
 	exec "$ROOT/bin/ray" _update_rest
 }
 update_rest() {
+	local free
+	free=$(df -Pk / 2>/dev/null | awk 'NR == 2 { print int($4 / 1048576) }')
+	if [ -n "$free" ] && [ "$free" -lt 2 ]; then
+		printf '  %sonly %s GiB free on / — an update may not fit; clear some space first%s\n' "$R" "$free" "$Z"
+		have paccache && printf '  (old packages: sudo paccache -rk1)\n'
+		note "Update stopped" "Less than 2 GiB free on the system disk"
+		return 1
+	fi
 	step "Arch packages + anything new in the package lists"
 	"$ROOT/bootstrap/install.sh" --only packages,link,rayconfig,solarvim,muhfm,theme --yes | grep -vE '^ ok ' || true
+	# keep the installed version and one older one of each package, for rollback
+	have paccache && sudo paccache -rqk2 2>/dev/null || true
 	render_settings
 	step "check"
 	if "$ROOT/bin/doctor" >/dev/null 2>&1; then
@@ -961,13 +971,67 @@ clipboard_start() {
 	setsid -f wl-paste --watch cliphist -max-items "$max" store >/dev/null 2>&1
 	setsid -f wl-paste --type image --watch cliphist -max-items "$max" store >/dev/null 2>&1
 }
+# USB drives and discs mount themselves (Settings → USB drives); udiskie runs
+# as you, so nothing here needs root.
+automount_start() {
+	pkill -x udiskie 2>/dev/null || true
+	[ "$(get automount || echo off)" = on ] || return 0
+	have udiskie || return 0
+	setsid -f udiskie --no-tray --notify --no-file-manager >/dev/null 2>&1
+}
+s_drives() {
+	choose automount "Mount USB drives when plugged in" off 'on|on, with a notification' 'off|off (muhfm mounts on demand)' || return 0
+	if [ "$(get automount)" = on ] && ! have udiskie; then
+		float_sh "sudo pacman -S --needed udiskie && '$ROOT/bin/ray' _automount && echo 'USB drives now mount when plugged in.'"
+	fi
+}
+# Lid closed with another screen on: switch the built-in panel off so windows
+# move to the other screen (logind leaves the laptop awake when docked).
+# Lid opened: panel back on. Without another screen logind decides (sleep).
+lid() {
+	local o x others
+	in_sway || return 0
+	o=$(swaymsg -t get_outputs -p | sed -n 's/^Output \(\(eDP\|LVDS\|DSI\)[^ ]*\).*/\1/p')
+	[ -n "$o" ] || return 0
+	case ${1:-} in
+	closed)
+		others=$(swaymsg -t get_outputs -p | awk '/^Output / && $2 !~ /^(eDP|LVDS|DSI)/ && !/\(disabled\)$/ { n++ } END { print n + 0 }')
+		[ "$others" -gt 0 ] || return 0
+		for x in $o; do swaymsg output "$x" disable >/dev/null; done
+		;;
+	open) for x in $o; do swaymsg output "$x" enable >/dev/null; done ;;
+	esac
+}
+# A new terminal in the folder of the focused one (Super+Shift+Return). The
+# focused window's shell cwd, read from /proc; any other window: home.
+term_here() {
+	local pid child p d dir=$HOME
+	pid=$(swaymsg -t get_tree -r | awk '
+		/"focused": true/ { f = 1; next }
+		!f { next }
+		/^ *"id": / || /"nodes": \[$/ { exit }   # a container or another node: no window
+		/^ *"pid": / { gsub(/[^0-9]/, ""); print; exit }
+	')
+	if [ -n "$pid" ]; then
+		child=$(pgrep -P "$pid" 2>/dev/null | head -n1)
+		for p in $child $pid; do
+			if [ -d "/proc/$p/cwd/" ] && d=$(readlink "/proc/$p/cwd") && [ -d "$d" ]; then
+				dir=$d
+				break
+			fi
+		done
+	fi
+	cd "$dir" 2>/dev/null || cd "$HOME" || return 1
+	exec "${TERMINAL:-foot}"
+}
 # Restart the long-running pieces without logging out.
 restart() {
 	have makoctl && { makoctl reload 2>/dev/null || { pkill -x mako; setsid -f mako; }; }
 	idle_start
 	clipboard_start
+	automount_start
 	in_sway && swaymsg reload >/dev/null # restarts the bar too
-	note "Restarted" "notifications, idle, clipboard history, bar"
+	note "Restarted" "notifications, idle, clipboard history, drives, bar"
 }
 
 # ---------------------------------------------------------------- menus
@@ -1185,6 +1249,9 @@ settings | set | setup) settings "$@" ;;
 _render) render_settings ;;
 _nightlight) nightlight_apply ;; # run by rayconfig after night light settings change
 _clipboard) clipboard_start ;;  # run by rayconfig after clip_max changes
+_automount) automount_start ;;  # run by rayconfig after automount changes
+_lid) lid "$@" ;;               # sway's lid switch (dots/sway/config.d/30-binds.conf)
+_term_here) term_here ;;        # Super+Shift+Return
 _set) set_ "$1" "${2:-}" ;; # ray _set kb_layout de — what the menus call
 _defaults) defaults ;;
 _saver) saver ;;
@@ -1219,6 +1286,7 @@ keys) exec "$ROOT/bin/keys" "$@" ;;
 startup) # run once per sway start
 	idle_start
 	clipboard_start
+	automount_start
 	flag_clear dnd
 	flag_clear awake
 	flag_clear nogaps

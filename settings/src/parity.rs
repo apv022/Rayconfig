@@ -34,7 +34,6 @@ pub const OTHER: &[(&str, &str, &str, &str)] = &[
     ("Remote Desktop", "gap", "-", "wayvnc works with sway, but sharing the session over the network is not set up by Rayconfig; a deliberate choice for APV."),
     ("Windows Shares (Samba)", "not needed", "-", "file-manager feature."),
     ("Game Controller", "gap", "-", "no calibration tool in the official repos for Wayland."),
-    ("Removable Storage › Device Actions, Automount", "gap", "-", "no udisks automounter ships with Rayconfig; muhfm mounts on demand."),
     ("Digital Camera, Audio CDs, CDDB", "not needed", "-", "app features in KDE."),
     ("Display › HDR, ICC colour profiles", "gap", "-", "sway 1.9/1.10 cannot apply ICC profiles or HDR; it can on newer sway only experimentally."),
     ("Display › Gamma", "gap", "-", "an X11 page; Night light covers colour temperature."),

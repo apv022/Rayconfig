@@ -66,5 +66,7 @@ __ray_prompt() {
 	local c='\[\e[32m\]'
 	[ "$s" -ne 0 ] && c='\[\e[31m\]'
 	PS1="\n\[\e[1;33m\]\w\[\e[0;2m\]$(__ray_branch)\[\e[0m\]\n$c❯\[\e[0m\] "
+	# tell foot the folder (OSC 7): Ctrl+Shift+N opens a new terminal here
+	printf '\e]7;file://%s%s\e\\' "${HOSTNAME:-}" "$PWD"
 }
 PROMPT_COMMAND=__ray_prompt
