@@ -10,7 +10,7 @@ use crate::fsx;
 use crate::plan::{self, Cx, Group, Step};
 use crate::schema::{self, Adapter, Cat};
 use crate::store::{self, Pending, Values};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -611,6 +611,16 @@ pub fn apply(env: &Env, plan: &Plan, o: &Opts) -> Result<Report, String> {
         held.extend(keys_of(plan, *a));
     }
 
+    // A system setting Rayconfig did not manage before has no "unset" to go
+    // back to: remember what the machine had, so undo can put it back.
+    let first_time: BTreeMap<String, String> = plan
+        .keys
+        .iter()
+        .filter(|k| plan.old.val(k).is_none())
+        .filter(|k| schema::lookup(k).is_some_and(|d| d.adapters().iter().any(|a| plan::sticky(*a))))
+        .filter_map(|k| plan::probe(env, k).map(|v| (k.clone(), v)))
+        .collect();
+
     let (secs, stamp) = now_stamp();
     let id = format!("{}-{}", stamp, std::process::id());
     let dir = env.state.join("backups").join(&id);
@@ -719,7 +729,7 @@ pub fn apply(env: &Env, plan: &Plan, o: &Opts) -> Result<Report, String> {
     }
     rep.applied.sort();
     rep.applied.dedup();
-    journal(env, &id, secs, plan, &rep.applied).map_err(|e| format!("journal: {}", e))?;
+    journal(env, &id, secs, plan, &first_time, &rep.applied).map_err(|e| format!("journal: {}", e))?;
     if !o.no_hooks && env.sway_live() {
         let mut seen = BTreeSet::new();
         for g in &plan.groups {
@@ -780,13 +790,14 @@ fn dec(s: &str) -> Option<String> {
     s.strip_prefix('=').map(str::to_string)
 }
 
-fn journal(env: &Env, id: &str, secs: u64, plan: &Plan, keys: &[String]) -> io::Result<()> {
+fn journal(env: &Env, id: &str, secs: u64, plan: &Plan, first_time: &BTreeMap<String, String>, keys: &[String]) -> io::Result<()> {
     if keys.is_empty() {
         return Ok(());
     }
     let mut f = fs::OpenOptions::new().create(true).append(true).open(env.state.join("journal"))?;
     for k in keys {
-        writeln!(f, "{}\t{}\t{}\t{}\t{}", id, secs, k, enc(plan.old.get(k)), enc(plan.new.get(k)))?;
+        let old = plan.old.get(k).filter(|v| !v.is_empty()).or(first_time.get(k).map(String::as_str));
+        writeln!(f, "{}\t{}\t{}\t{}\t{}", id, secs, k, enc(old), enc(plan.new.get(k)))?;
     }
     Ok(())
 }

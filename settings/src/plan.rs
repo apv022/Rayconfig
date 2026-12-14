@@ -1111,6 +1111,8 @@ fn system(cx: &Cx, g: &mut Group) {
             if e.sysroot_is_live() {
                 g.soft(&["hostnamectl", "hostname", h], true, "rename the running system");
             }
+        } else if cx.dropped("hostname") {
+            g.notes.push("computer name: no longer set by Rayconfig; /etc/hostname stays as it is".into());
         }
     }
     if cx.changed("timezone") || cx.all {
@@ -1120,6 +1122,8 @@ fn system(cx: &Cx, g: &mut Group) {
                 target: Some(PathBuf::from("/usr/share/zoneinfo").join(tz)),
                 admin: true,
             });
+        } else if cx.dropped("timezone") {
+            g.notes.push("time zone: no longer set by Rayconfig; /etc/localtime stays as it is".into());
         }
     }
     if cx.changed("system_locale") || cx.all {
@@ -1140,6 +1144,10 @@ fn system(cx: &Cx, g: &mut Group) {
                     g.run(&["locale-gen"], None, true, "generate the system locale");
                 }
             }
+        } else if cx.dropped("system_locale") {
+            let p = e.sys_path("etc/locale.conf");
+            let cur = fsx::read_string(&p).unwrap_or_default();
+            g.file(p, Some(fsx::ini_edit(&cur, "", &[("LANG".into(), None)], "=")), true);
         }
     }
     if cx.changed("autologin") || cx.all {
@@ -1306,6 +1314,14 @@ fn services(cx: &Cx, g: &mut Group) {
 }
 
 fn git(cx: &Cx, g: &mut Group) {
+    if !cx.any_changed(&["git_name", "git_email"]) {
+        return;
+    }
+    if !crate::env::which("git") {
+        g.notes
+            .push("git is not installed: the git name and email are kept and applied once it is".into());
+        return;
+    }
     for (k, name) in [("git_name", "user.name"), ("git_email", "user.email")] {
         if !cx.changed(k) {
             continue;
@@ -1354,6 +1370,12 @@ fn power_profile(cx: &Cx, g: &mut Group) {
 
 /// What the machine has now for a key, where it can be read cheaply. Used by
 /// `rayconfig inventory` (read only).
+/// Adapters whose settings, once unset, leave the system as it is (there is
+/// no file to remove): undo needs the value the machine had before.
+pub fn sticky(a: Adapter) -> bool {
+    matches!(a, Adapter::System | Adapter::Ntp | Adapter::Battery | Adapter::PowerProfile)
+}
+
 pub fn probe(env: &Env, key: &str) -> Option<String> {
     let ini = |p: PathBuf, sec: &str, k: &str| fsx::read_string(&p).and_then(|t| fsx::ini_get(&t, sec, k));
     let gtk = |k: &str| ini(env.config.join("gtk-3.0/settings.ini"), "Settings", k);

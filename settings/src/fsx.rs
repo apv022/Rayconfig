@@ -43,9 +43,22 @@ pub fn write_atomic(p: &Path, data: &[u8], mode: Option<u32>) -> io::Result<()> 
     }
     let m = mode.or(old_mode).unwrap_or(0o644);
     fs::set_permissions(&tmp, fs::Permissions::from_mode(m))?;
-    fs::rename(&tmp, &target).inspect_err(|_| {
-        let _ = fs::remove_file(&tmp);
-    })
+    match fs::rename(&tmp, &target) {
+        Ok(()) => Ok(()),
+        // A file bind-mounted over (containers mount /etc/hostname, /etc/hosts
+        // this way) cannot be replaced, only rewritten in place.
+        Err(e) if matches!(e.raw_os_error(), Some(16) | Some(18)) && target.is_file() => {
+            let _ = fs::remove_file(&tmp);
+            let mut f = fs::OpenOptions::new().write(true).truncate(true).open(&target)?;
+            f.write_all(data)?;
+            f.sync_all().ok();
+            Ok(())
+        }
+        Err(e) => {
+            let _ = fs::remove_file(&tmp);
+            Err(e)
+        }
+    }
 }
 
 pub fn read_opt(p: &Path) -> io::Result<Option<Vec<u8>>> {
