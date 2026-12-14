@@ -14,7 +14,7 @@ BACKUP_ROOT=$HOME/.config-backup
 THEME=${RAYCONFIG_THEME:-$(cat "$STATE/theme" 2>/dev/null || echo sunset)}
 SUDO=(sudo)
 
-ALL_STAGES=(preflight packages link solarvim muhfm theme splash services verify)
+ALL_STAGES=(preflight packages link rayconfig solarvim muhfm theme splash services verify)
 ONLY=()
 SKIP=()
 DRY=0
@@ -35,7 +35,7 @@ usage: install.sh [options]
   --services     enable system units (bluetooth)
   --theme NAME   sunset (default), sunny, dusk, moss
 
-stages: preflight packages link solarvim muhfm theme splash services verify
+stages: preflight packages link rayconfig solarvim muhfm theme splash services verify
 EOF
 }
 
@@ -297,6 +297,24 @@ stage_solarvim() {
 # muhfm, the file manager, is its own repo: one Go file, standard library only.
 # Build it from source (official-repo `go`), rebuild only when it changed, and
 # make it the default for folders so every app's "open folder" lands there.
+# The settings engine and app (settings/, Rust, no crates). Rebuilt only when
+# settings/ changed since the last build; the build cache lives outside the repo.
+stage_rayconfig() {
+	say "rayconfig settings app"
+	command -v cargo >/dev/null 2>&1 || [ "$DRY" = 1 ] || { warn "cargo is not installed; run: install.sh --only packages,rayconfig"; return 0; }
+	local rev target=${XDG_CACHE_HOME:-$HOME/.cache}/rayconfig/target
+	rev=$(git -C "$ROOT" rev-parse HEAD:settings 2>/dev/null || echo none)
+	if [ -x "$LOCAL_BIN/rayconfig" ] && [ "$rev" != none ] && [ "$(cat "$STATE/rayconfig.rev" 2>/dev/null)" = "$rev" ]; then
+		ok "rayconfig up to date (${rev:0:7})"
+		return 0
+	fi
+	run cargo build --quiet --release --offline --locked --manifest-path "$ROOT/settings/Cargo.toml" --target-dir "$target" ||
+		{ warn "rayconfig failed to build; settings keep their last rendered files"; return 0; }
+	run install -D -m 755 "$target/release/rayconfig" "$LOCAL_BIN/rayconfig"
+	[ "$DRY" = 1 ] || { mkdir -p "$STATE" && printf '%s\n' "$rev" >"$STATE/rayconfig.rev"; }
+	ok "rayconfig built (${rev:0:7}) -> $LOCAL_BIN/rayconfig"
+}
+
 MF_REPO=${MUHFM_REPO:-https://github.com/apv022/muhfm.git}
 MF_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/muhfm
 stage_muhfm() {
@@ -399,6 +417,7 @@ stage_done() {
                             ray update       update the whole system
 
   configs:  $CFG/{sway,foot,mako,fuzzel,swaylock,muhfm,solarvim}
+  settings: $LOCAL_BIN/rayconfig  (Super+I → All settings; `rayconfig help`)
   scripts:  $LOCAL_BIN/{ray,status,theme,gen-theme,doctor,keys,vol,bright,shot,snap,winlist}
   files:    $LOCAL_BIN/muhfm  (Super+E, default for folders)
   theme:    themes/$THEME/palette  (edit, then: ray theme $THEME)

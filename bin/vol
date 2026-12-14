@@ -5,8 +5,14 @@
 set -eu
 
 command -v wpctl >/dev/null 2>&1 || exit 1
-step=${2:-5}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/rayconfig
+# Settings → Sound (rayconfig): volume key step and the most the keys go to
+setting() { sed -n "s/^$1=//p" "$STATE/settings" 2>/dev/null | tail -n1; }
+step=$(setting vol_step)
+case $step in '' | *[!0-9]*) step=5 ;; esac
+step=${2:-$step}
+max=$(setting vol_max)
+case $max in 125) limit=1.25 ;; 150) limit=1.5 ;; *) limit=1.0 ;; esac
 
 # One notification replaced in place (notify-send -r), styled by mako's
 # [app-name=ray-osd] section with a progress bar.
@@ -28,7 +34,7 @@ show() {
 }
 
 case ${1:-} in
-up) wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "${step}%+" >/dev/null && show ;;
+up) wpctl set-volume -l "$limit" @DEFAULT_AUDIO_SINK@ "${step}%+" >/dev/null && show ;;
 down) wpctl set-volume @DEFAULT_AUDIO_SINK@ "${step}%-" >/dev/null && show ;;
 mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle >/dev/null && show ;;
 mic) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle >/dev/null && show @DEFAULT_AUDIO_SOURCE@ Microphone ;;

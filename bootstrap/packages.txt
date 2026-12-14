@@ -32,6 +32,8 @@ plymouth
 # udisks2 mounts USB drives from it without root.
 go
 udisks2
+# the settings app (settings/) is Rust with no crates: only the toolchain
+rust
 # clipboard history (Super+Ctrl+V), screen recording, media keys
 cliphist
 wf-recorder

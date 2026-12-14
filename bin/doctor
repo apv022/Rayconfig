@@ -169,6 +169,13 @@ else
 	meh "plymouth not installed — run: install.sh --only packages,splash"
 fi
 
+head_ "settings (rayconfig)"
+if command -v rayconfig >/dev/null 2>&1; then
+	if out=$(rayconfig check 2>&1); then good "settings match what is on disk"; else meh "$(printf '%s' "$out" | head -n1) — run: rayconfig preview --all"; fi
+else
+	meh "rayconfig not installed — run: install.sh --only packages,rayconfig"
+fi
+
 head_ "files (muhfm)"
 if command -v muhfm >/dev/null 2>&1; then
 	good "muhfm $(muhfm --version 2>/dev/null | awk '{print $2}')"

@@ -90,11 +90,14 @@ seg_bat() {
 			add bat " bat ${pct}%+ " "$RAY_ACCENT"
 			;;
 		Discharging)
-			if [ "$pct" -le 15 ] || [ "$(setting bar_battery)" != off ]; then :; else return 0; fi
-			if [ "$pct" -le 15 ]; then
+			warn=$(setting battery_warn)
+			case $warn in '' | *[!0-9]*) warn=10 ;; esac
+			low=$((warn + 5))
+			if [ "$pct" -le "$low" ] || [ "$(setting bar_battery)" != off ]; then :; else return 0; fi
+			if [ "$pct" -le "$low" ]; then
 				add bat " bat ${pct}% " "$RAY_URGENT"
 				# warn once per discharge, as a sticky critical notification
-				if [ "$pct" -le 10 ] && [ ! -e "$STATE/flag.batwarn" ] && command -v notify-send >/dev/null 2>&1; then
+				if [ "$pct" -le "$warn" ] && [ ! -e "$STATE/flag.batwarn" ] && command -v notify-send >/dev/null 2>&1; then
 					: >"$STATE/flag.batwarn"
 					notify-send -a ray -u critical "Battery low: ${pct}%" "Plug in soon." || true
 				fi

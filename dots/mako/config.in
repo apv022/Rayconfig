@@ -6,22 +6,22 @@ text-color=@fg@
 border-color=@accent@
 progress-color=over @bg3@ff
 
-anchor=top-right
+anchor=@notify_anchor@
 margin=10
 padding=10
 border-size=2
 border-radius=8
 width=380
 height=140
-max-visible=4
-default-timeout=6000
+max-visible=@notify_max@
+default-timeout=@notify_timeout@
 ignore-timeout=0
 layer=overlay
 
 # critical notifications stay until dismissed
 [urgency=critical]
 border-color=@urgent@
-default-timeout=0
+default-timeout=@notify_critical@
 
 # volume / brightness OSD (bin/vol, bin/bright): one bubble, replaced in place
 [app-name=ray-osd]

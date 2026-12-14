@@ -79,6 +79,15 @@ printf 'font_size=%s\nfont_size_small=%s\n' "$size" "$((size - 1))" >>"$cur"
 alpha=$(setting term_alpha)
 case $alpha in 0.[0-9]* | 1 | 1.0) ;; *) alpha=0.96 ;; esac
 printf 'term_alpha=%s\n' "$alpha" >>"$cur"
+# notifications: Settings → Notifications (rayconfig)
+v=$(setting notify_anchor)
+case $v in top-right | top-center | top-left | bottom-right | bottom-center | bottom-left) ;; *) v=top-right ;; esac
+printf 'notify_anchor=%s\n' "$v" >>"$cur"
+for kv in notify_timeout:6000 notify_max:4 notify_critical:0; do
+	v=$(setting "${kv%%:*}")
+	case $v in '' | *[!0-9]*) v=${kv#*:} ;; esac
+	printf '%s=%s\n' "${kv%%:*}" "$v" >>"$cur"
+done
 
 # foot 1.26+ renamed [colors] to [colors-dark]/[colors-light]. Pick the section
 # that matches the palette's variant instead of hard-coding the old name.

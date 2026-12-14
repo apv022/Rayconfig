@@ -83,25 +83,38 @@ for tdir in "$ROOT"/themes/*/; do
 	fi
 done
 
-printf '\nsettings render (empty, partial, full)\n'
-for case in empty partial full; do
-	st=$tmp/st-$case
-	mkdir -p "$st/rayconfig" "$tmp/gen-$case"
-	case $case in
-	empty) : >"$st/rayconfig/settings" ;;
-	partial) printf 'kb_layout=de\ngaps=0\n' >"$st/rayconfig/settings" ;;
-	full) printf '%s\n' kb_layout=us,de kb_caps=caps:escape repeat_rate=50 mouse_accel=flat tap=enabled \
-		gaps=12 border=title bar_position=bottom bar_background=clear workspace_layout=tabbed >"$st/rayconfig/settings" ;;
-	esac
-	if out=$(cd "$tmp" && XDG_STATE_HOME=$st bash -c 'eval "$(sed -n "/^get() {/,/^}/p" "$1")"; SETTINGS=$2/rayconfig/settings; SWAYGEN=$3/85.conf; in_sway() { false; }; eval "$(sed -n "/^render_settings() {/,/^}/p" "$1")"; set -euo pipefail; render_settings' _ "$ROOT/bin/ray" "$st" "$tmp/gen-$case" 2>&1) &&
-		grep -q '^input "type:keyboard" {' "$tmp/gen-$case/85.conf"; then
-		pass "render_settings: $case"
+printf '\nsettings engine (settings/, Rust)\n'
+# The full engine tests (golden sway renders, schema, diff) are `cargo test`;
+# here: it builds, and renders a sway file from a few settings states.
+if command -v cargo >/dev/null 2>&1; then
+	if cargo build --quiet --release --offline --locked --manifest-path "$ROOT/settings/Cargo.toml" --target-dir "$tmp/target" 2>"$tmp/cargo.log"; then
+		pass "rayconfig builds"
+		rc=$tmp/target/release/rayconfig
+		for case in empty partial full; do
+			st=$tmp/st-$case
+			mkdir -p "$st/rayconfig"
+			case $case in
+			empty) : >"$st/rayconfig/settings" ;;
+			partial) printf 'kb_layout=de\ngaps=0\n' >"$st/rayconfig/settings" ;;
+			full) printf '%s\n' kb_layout=us,de kb_caps=caps:escape repeat_rate=50 mouse_accel=flat tap=enabled \
+				gaps=12 border=title bar_position=bottom bar_background=clear workspace_layout=tabbed >"$st/rayconfig/settings" ;;
+			esac
+			if HOME=$tmp/home-$case XDG_STATE_HOME=$st RAYCONFIG_DIR=$ROOT "$rc" _sway >"$tmp/gen-$case.conf" 2>&1 &&
+				grep -q '^input "type:keyboard" {' "$tmp/gen-$case.conf"; then
+				pass "sway settings render: $case"
+			else
+				fail "sway settings render: $case: $(head -n3 "$tmp/gen-$case.conf")"
+			fi
+		done
+		grep -q '^bar main position bottom' "$tmp/gen-full.conf" && grep -q 'xkb_options grp:alt_shift_toggle,caps:escape' "$tmp/gen-full.conf" &&
+			pass "full settings render bar and keyboard options" || fail "full settings render incomplete"
+		HOME=$tmp/home-full XDG_STATE_HOME=$tmp/st-full RAYCONFIG_DIR=$ROOT "$rc" list >/dev/null 2>&1 && pass "rayconfig list" || fail "rayconfig list"
 	else
-		fail "render_settings: $case: $out"
+		fail "rayconfig does not build: $(tail -n3 "$tmp/cargo.log")"
 	fi
-done
-grep -q '^bar main position bottom' "$tmp/gen-full/85.conf" && grep -q 'xkb_options grp:alt_shift_toggle,caps:escape' "$tmp/gen-full/85.conf" &&
-	pass "full settings render bar and keyboard options" || fail "full settings render incomplete"
+else
+	pass "cargo not installed: settings engine skipped (cargo test covers it)"
+fi
 
 printf '\nbehavior\n'
 out=$( "$ROOT/bin/status" --once 2>/dev/null || true)
