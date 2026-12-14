@@ -1093,7 +1093,7 @@ menu_hardware() {
 }
 hw_laptop() {
 	local o
-	o=$(swaymsg -t get_outputs -p | sed -n 's/^Output \(eDP[^ ]*\).*/\1/p' | head -n1)
+	o=$(swaymsg -t get_outputs -p | sed -n 's/^Output \(\(eDP\|LVDS\|DSI\)[^ ]*\).*/\1/p' | head -n1)
 	[ -n "$o" ] || { note "Laptop screen" "no built-in screen found"; return 0; }
 	swaymsg output "$o" toggle >/dev/null && note "Laptop screen" "$o toggled"
 }
