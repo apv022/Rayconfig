@@ -83,11 +83,11 @@ impl Raw {
             cfmakeraw(raw.as_mut_ptr());
             tcsetattr(0, 2, raw.as_ptr());
         }
-        print!("\x1b[?1049h\x1b[?25h");
+        print!("\x1b[?1049h\x1b[?25l");
         Ok(Raw { saved })
     }
     fn off(&self) {
-        print!("\x1b[0m\x1b[2J\x1b[H\x1b[?1049l");
+        print!("\x1b[0m\x1b[2J\x1b[H\x1b[?1049l\x1b[?25h");
         let _ = io::stdout().flush();
         // SAFETY: restoring the attributes read in on().
         unsafe {
@@ -681,7 +681,7 @@ impl App<'_> {
             cfmakeraw(t.as_mut_ptr());
             tcsetattr(0, 2, t.as_ptr());
         }
-        print!("\x1b[?1049h");
+        print!("\x1b[?1049h\x1b[?25l");
         Ok(r)
     }
 }
@@ -733,6 +733,17 @@ pub fn run(env: &Env) -> Result<u8, String> {
     let r = (|| -> io::Result<()> {
         loop {
             app.draw();
+            // the window manager may resize the terminal right after it opens
+            // (floating rules), and a resize sends no key: redraw on a change
+            let drawn = size();
+            while !ready(200) {
+                if size() != drawn {
+                    break;
+                }
+            }
+            if !ready(0) {
+                continue;
+            }
             let k = read_key()?;
             let searching = app.query.is_some();
             if searching {
