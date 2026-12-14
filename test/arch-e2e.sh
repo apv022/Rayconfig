@@ -114,6 +114,7 @@ autostart_nm=nm-applet
 service_ssh-agent.service=enabled
 reduce_motion=on
 notify_anchor=bottom-right
+theme=nord
 EOF
 	chmod 644 "$p"
 	out=$(as_user rayconfig import "$p" 2>&1)
@@ -138,8 +139,10 @@ EOF
 	grep -q '^text/html=firefox.desktop' "$H/.config/mimeapps.list" && grep -q '^image/png=imv.desktop' "$H/.config/mimeapps.list" &&
 		pass "mimeapps.list defaults written" || fail "mimeapps.list"
 	grep -q 'ssh-agent' /tmp/fake.log && fixture "user service enabled through (fake) systemctl --user"
+	[ "$(cat "$H/.local/state/rayconfig/theme")" = nord ] && grep -q '^anchor=bottom-right' "$H/.local/share/rayconfig/dots/mako/config" &&
+		pass "theme switched by the real bin/theme; mako rendered with the notification settings" || fail "theme/mako: $(cat "$H/.local/state/rayconfig/theme")"
 	comm -3 /tmp/before-apply /tmp/after-1 | awk '{print $2}' | sort -u >/tmp/changed
-	if grep -vE '/\.local/share/rayconfig/|/\.config/(gtk-[34]\.0/settings\.ini|fontconfig/|environment\.d/|locale\.conf|mimeapps\.list|user-dirs\.dirs|xdg-terminals\.list|git/|pipewire/)|/\.gitconfig$|/\.local/state/rayconfig/|/\.icons/' /tmp/changed; then
+	if grep -vE '/\.local/share/rayconfig/|/\.config/(gtk-[34]\.0/settings\.ini|fontconfig/|environment\.d/|locale\.conf|mimeapps\.list|user-dirs\.dirs|xdg-terminals\.list|git/|pipewire/|btop/themes/)|/\.gitconfig$|/\.local/state/rayconfig/|/\.icons/' /tmp/changed; then
 		fail "apply touched files outside what the preview listed (above)"
 	else
 		pass "apply touched only the files the preview listed ($(wc -l </tmp/changed) files)"
@@ -193,7 +196,7 @@ admin_phase() {
 	sums >/tmp/before-admin
 	local R=(env HOME=/root PATH=/fakebin:/usr/bin RAYCONFIG_DIR="$H/.local/share/rayconfig" RAYCONFIG_SYSFS=/fixture-sys RAYCONFIG_VALIDATE=0)
 	"${R[@]}" "$BIN" set hostname=raybox timezone=Europe/Berlin system_locale=de_DE.UTF-8 lid_action=lock power_key=suspend \
-		ntp=on dns=1.1.1.1,9.9.9.9 bt_auto_enable=on bt_name=raybt charge_limit=80 >/dev/null
+		ntp=on dns=1.1.1.1,9.9.9.9 bt_service=enabled bt_auto_enable=on bt_name=raybt charge_limit=80 >/dev/null
 	if out=$("${R[@]}" "$BIN" apply --admin --yes 2>&1); then pass "apply --admin: $(printf '%s' "$out" | head -n1)"; else fail "admin apply: $out"; fi
 	[ "$(cat /etc/hostname)" = raybox ] && pass "/etc/hostname" || fail "/etc/hostname"
 	[ "$(readlink /etc/localtime)" = /usr/share/zoneinfo/Europe/Berlin ] && pass "/etc/localtime -> Europe/Berlin" || fail "localtime: $(readlink /etc/localtime)"
@@ -209,6 +212,7 @@ admin_phase() {
 	[ "$(cat /fixture-sys/class/power_supply/BAT0/charge_control_end_threshold)" = 80 ] && fixture "battery charge limit written to a sysfs fixture (no battery here)" || fail "battery fixture"
 	grep -q 'charge_control_end_threshold' /etc/udev/rules.d/60-rayconfig-battery.rules && pass "udev rule keeps the limit across boots" || fail "udev rule"
 	grep -q 'timedatectl set-ntp true' /tmp/fake.log && fixture "timedatectl set-ntp (fake: no systemd running)"
+	grep -q 'systemctl enable --now bluetooth.service' /tmp/fake.log && fixture "bluetooth.service enabled through (fake) systemctl"
 	"${R[@]}" "$BIN" apply --admin --yes 2>&1 | grep -q 'Nothing to change' && pass "repeat admin apply is a no-op" || fail "repeat admin apply"
 	local tz0=$TZ0 host0=$HOST0
 	"${R[@]}" "$BIN" undo region --admin --yes >/dev/null 2>&1

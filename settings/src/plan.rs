@@ -1112,7 +1112,8 @@ fn system(cx: &Cx, g: &mut Group) {
                 g.soft(&["hostnamectl", "hostname", h], true, "rename the running system");
             }
         } else if cx.dropped("hostname") {
-            g.notes.push("computer name: no longer set by Rayconfig; /etc/hostname stays as it is".into());
+            g.notes
+                .push("computer name: no longer set by Rayconfig; /etc/hostname stays as it is".into());
         }
     }
     if cx.changed("timezone") || cx.all {
@@ -1123,7 +1124,8 @@ fn system(cx: &Cx, g: &mut Group) {
                 admin: true,
             });
         } else if cx.dropped("timezone") {
-            g.notes.push("time zone: no longer set by Rayconfig; /etc/localtime stays as it is".into());
+            g.notes
+                .push("time zone: no longer set by Rayconfig; /etc/localtime stays as it is".into());
         }
     }
     if cx.changed("system_locale") || cx.all {

@@ -68,6 +68,26 @@ fn main() -> ExitCode {
     }
 }
 
+fn sample_text(r: schema::Rule) -> Option<&'static str> {
+    use schema::Rule as R;
+    Some(match r {
+        R::Line => "sample text",
+        R::Font => "Monospace",
+        R::Path => "/tmp/rayconfig-sample.jpg",
+        R::Command => "true",
+        R::DesktopId => "org.example.Sample.desktop",
+        R::Hostname => "sample-box",
+        R::Dns => "1.1.1.1",
+        R::LocaleList => "en_US.UTF-8",
+        R::Url => "http://proxy.example:3128",
+        R::HostList => "localhost",
+        R::Email => "someone@example.com",
+        R::Clock => "%H:%M",
+        R::OutputName => "eDP-1",
+        R::RelDir => "Downloads",
+    })
+}
+
 fn flags(args: &[String]) -> (Vec<String>, Vec<String>) {
     args.iter().cloned().partition(|a| a.starts_with("--"))
 }
@@ -274,6 +294,40 @@ fn run(env: &Env, args: &[String]) -> Result<u8, String> {
         }
         "menu" => tui::fuzzel_menu(env),
         "plain" => plain(env),
+        "_sample" => {
+            // one valid, non-default value for every setting plus one key per
+            // family: the kitchen-sink profile the tests feed to sway --validate
+            for d in schema::settings() {
+                let v = match d.kind {
+                    Kind::Choice(o) => o
+                        .iter()
+                        .rev()
+                        .map(|(v, _)| *v)
+                        .find(|v| !v.is_empty() && *v != d.default)
+                        .map(String::from),
+                    Kind::Int { min, max } => Some(if d.default == max.to_string() { min } else { max }.to_string()),
+                    Kind::Text(r) => sample_text(r).map(String::from),
+                    Kind::Dyn(_) => None,
+                };
+                if let Some(v) = v.filter(|v| schema::validate(d.key, v, env).is_ok()) {
+                    println!("{}={}", d.key, v);
+                }
+            }
+            for kv in [
+                "output_eDP-1__scale=1.5",
+                "output_eDP-1__mode=1920x1080@60Hz",
+                "output_HDMI-A-1__position=1920 0",
+                "output_HDMI-A-1__transform=90",
+                "ws_output_1=eDP-1",
+                "bind_$mod+b=exec firefox",
+                "bind_$mod+q=none",
+                "rule_mpv=app_id=\"mpv\"|floating enable",
+                "autostart_nm=nm-applet",
+            ] {
+                println!("{}", kv);
+            }
+            Ok(0)
+        }
         "_sway" => {
             // print the sway file for the current settings (tests, debugging)
             print!("{}", plan::render_sway(env, &store::load(env)));

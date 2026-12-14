@@ -23,7 +23,7 @@ pub const OTHER: &[(&str, &str, &str, &str)] = &[
     ("Window Management › Task Switcher", "not needed", "Shortcuts", "Rayconfig switches with Super+Tab and its own window picker; rebind with a custom shortcut."),
     ("Launch Feedback (bouncing cursor)", "gap", "-", "needs a compositor busy cursor; sway has none."),
     ("Keyboard › per-window layout", "gap", "-", "sway keeps one layout state per keyboard, not per window."),
-    ("Virtual Keyboard", "gap", "-", "no input-method keyboard ships in the official repos for sway (squeekboard is AUR)."),
+    ("Virtual Keyboard", "gap", "-", "Rayconfig ships no on-screen keyboard yet; one needs choosing and testing on a touch screen."),
     ("Search › File Search (Baloo), KRunner plugins, Web Search Keywords", "not needed", "fuzzel", "fuzzel is the launcher; Rayconfig does not index files."),
     ("Regional Settings › Spell Check", "not needed", "-", "per-app (hunspell dictionaries are packages, not settings)."),
     ("KDE Wallet", "action", "ray network/security", "Rayconfig uses the keyring each app brings; secrets never go in profiles."),
@@ -31,7 +31,7 @@ pub const OTHER: &[(&str, &str, &str, &str)] = &[
     ("KDE Connect", "gap", "-", "needs kdeconnect, which pulls in Qt and KDE frameworks."),
     ("Printers", "action", "-", "CUPS web UI (localhost:631) once cups is installed; not a desktop setting here."),
     ("Firewall", "action", "ray security", "ufw/nftables are system policy; Rayconfig shows status but does not edit rules from settings."),
-    ("Remote Desktop", "gap", "-", "wayvnc would work but is not in the official repos' default set; not offered."),
+    ("Remote Desktop", "gap", "-", "wayvnc works with sway, but sharing the session over the network is not set up by Rayconfig; a deliberate choice for APV."),
     ("Windows Shares (Samba)", "not needed", "-", "file-manager feature."),
     ("Game Controller", "gap", "-", "no calibration tool in the official repos for Wayland."),
     ("Removable Storage › Device Actions, Automount", "gap", "-", "no udisks automounter ships with Rayconfig; muhfm mounts on demand."),
@@ -55,23 +55,21 @@ pub const OTHER: &[(&str, &str, &str, &str)] = &[
 ];
 
 fn tested(a: Adapter) -> &'static str {
+    // what test/arch-e2e.sh, test/sway-validate.sh and cargo test actually ran
     match a {
-        Adapter::Sway => "golden render, sway --validate, Arch e2e",
-        Adapter::Gtk
-        | Adapter::Fontconfig
-        | Adapter::Cursor
-        | Adapter::Env
-        | Adapter::Locale
-        | Adapter::Mime
-        | Adapter::UserDirs
-        | Adapter::Pipewire => "unit, Arch e2e (files)",
+        Adapter::Sway => "golden render, sway 1.9 --validate (kitchen sink), Arch e2e",
+        Adapter::Gtk | Adapter::Mime => "Arch e2e (file checked, rollback, undo)",
+        Adapter::Fontconfig | Adapter::Cursor | Adapter::Env | Adapter::Locale | Adapter::UserDirs | Adapter::Pipewire => {
+            "Arch e2e (written, rollback)"
+        }
         Adapter::GenTheme => "Arch e2e (real gen-theme)",
         Adapter::Theme => "Arch e2e (real bin/theme)",
-        Adapter::State => "Arch e2e (state file); reload needs a session",
-        Adapter::Logind | Adapter::System | Adapter::NetMgr | Adapter::Bluez => "Arch e2e as root (real /etc in the container)",
-        Adapter::Battery => "fixture sysfs (no battery in the VM)",
-        Adapter::Ntp | Adapter::BtService | Adapter::Services | Adapter::PowerProfile => "Arch e2e, fake command (fixture)",
-        Adapter::Git => "Arch e2e (real git)",
+        Adapter::State => "Arch e2e (state file); the reload needs a session",
+        Adapter::Logind | Adapter::System | Adapter::NetMgr | Adapter::Bluez => "Arch e2e as root (container /etc), undo",
+        Adapter::Battery => "fixture sysfs (no battery in the container)",
+        Adapter::Ntp | Adapter::BtService | Adapter::Services => "Arch e2e, fake systemctl/timedatectl (fixture)",
+        Adapter::PowerProfile => "scratch home, fake powerprofilesctl (fixture)",
+        Adapter::Git => "scratch home (real git); skipped with a note without git",
     }
 }
 

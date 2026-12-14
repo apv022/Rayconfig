@@ -109,6 +109,11 @@ if command -v cargo >/dev/null 2>&1; then
 		grep -q '^bar main position bottom' "$tmp/gen-full.conf" && grep -q 'xkb_options grp:alt_shift_toggle,caps:escape' "$tmp/gen-full.conf" &&
 			pass "full settings render bar and keyboard options" || fail "full settings render incomplete"
 		HOME=$tmp/home-full XDG_STATE_HOME=$tmp/st-full RAYCONFIG_DIR=$ROOT "$rc" list >/dev/null 2>&1 && pass "rayconfig list" || fail "rayconfig list"
+		if [ "$(HOME=$tmp/home-full RAYCONFIG_DIR=$ROOT "$rc" parity --markdown)" = "$(cat "$ROOT/docs/parity.md")" ]; then
+			pass "docs/parity.md is current"
+		else
+			fail "docs/parity.md is stale: rayconfig parity --markdown >docs/parity.md"
+		fi
 	else
 		fail "rayconfig does not build: $(tail -n3 "$tmp/cargo.log")"
 	fi
