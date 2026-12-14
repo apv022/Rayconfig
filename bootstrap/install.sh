@@ -417,7 +417,7 @@ stage_done() {
                             ray update       update the whole system
 
   configs:  $CFG/{sway,foot,mako,fuzzel,swaylock,muhfm,solarvim}
-  settings: $LOCAL_BIN/rayconfig  (Super+I → All settings; `rayconfig help`)
+  settings: $LOCAL_BIN/rayconfig  (Super+I → All settings; rayconfig help)
   scripts:  $LOCAL_BIN/{ray,status,theme,gen-theme,doctor,keys,vol,bright,shot,snap,winlist}
   files:    $LOCAL_BIN/muhfm  (Super+E, default for folders)
   theme:    themes/$THEME/palette  (edit, then: ray theme $THEME)

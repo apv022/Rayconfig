@@ -163,16 +163,20 @@ s_font() {
 s_wallpaper() {
 	local dir=$HOME/Pictures/wallpapers f
 	mkdir -p "$dir"
-	f=$( { echo "theme default"; find "$dir" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) -printf '%f\n' | sort; } |
+	f=$( { echo "theme default"; find "$dir" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) -printf '%f\n' 2>/dev/null | sort || true; } |
 		pick "Wallpaper (~/Pictures/wallpapers)" 10) || return 0
 	if [ "$f" = "theme default" ]; then set_ wallpaper ""; else set_ wallpaper "$dir/$f"; fi
 }
 wallpaper_next() {
 	local dir=$HOME/Pictures/wallpapers cur list n i
 	cur=$(get wallpaper || true)
-	list=$( { echo ""; find "$dir" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort; })
+	list=$( { echo ""; find "$dir" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | sort || true; })
 	n=$(printf '%s\n' "$list" | wc -l)
-	i=$(printf '%s\n' "$list" | grep -nxF -- "$cur" | head -n1 | cut -d: -f1)
+	if [ "$n" -lt 2 ]; then
+		note "Background" "Only the theme's own. Put pictures in ~/Pictures/wallpapers to cycle through them."
+		return 0
+	fi
+	i=$(printf '%s\n' "$list" | grep -nxF -- "$cur" | head -n1 | cut -d: -f1 || true)
 	i=$(( ${i:-1} % n + 1 ))
 	set_ wallpaper "$(printf '%s\n' "$list" | sed -n "${i}p")"
 }
@@ -649,20 +653,18 @@ toggle() {
 	gaps)
 		if flag nogaps; then
 			flag_clear nogaps
-			swaymsg 'gaps inner all set 8, gaps outer all set 4' >/dev/null
+			local g
+			g=$(get gaps || echo 8)
+			case $g in '' | *[!0-9]*) g=8 ;; esac
+			swaymsg "gaps inner all set $g, gaps outer all set $((g / 2))" >/dev/null
 		else
 			flag_set nogaps
 			swaymsg 'gaps inner all set 0, gaps outer all set 0' >/dev/null
 		fi
 		;;
-	opacity)
-		if flag opaque; then
-			flag_clear opaque
-			swaymsg opacity 0.92 >/dev/null
-		else
-			flag_set opaque
-			swaymsg opacity 1 >/dev/null
-		fi
+	opacity) # the focused window only; a hidden mark remembers which ones
+		swaymsg '[con_id=__focused__ con_mark="^_ray_see$"] opacity 1, unmark _ray_see' >/dev/null 2>&1 ||
+			swaymsg 'opacity 0.92, mark --add _ray_see' >/dev/null 2>&1 || true
 		;;
 	screensaver)
 		if [ "$(get screensaver || echo on)" = off ]; then set_ screensaver on; else set_ screensaver off; fi
@@ -1013,7 +1015,7 @@ term_here() {
 		/^ *"pid": / { gsub(/[^0-9]/, ""); print; exit }
 	')
 	if [ -n "$pid" ]; then
-		child=$(pgrep -P "$pid" 2>/dev/null | head -n1)
+		child=$(pgrep -P "$pid" 2>/dev/null | head -n1 || true)
 		for p in $child $pid; do
 			if [ -d "/proc/$p/cwd/" ] && d=$(readlink "/proc/$p/cwd") && [ -d "$d" ]; then
 				dir=$d
@@ -1290,7 +1292,6 @@ startup) # run once per sway start
 	flag_clear dnd
 	flag_clear awake
 	flag_clear nogaps
-	flag_clear opaque
 	nightlight_apply
 	[ -f "$STATE/welcomed" ] && exit 0
 	mkdir -p "$STATE" && : >"$STATE/welcomed"

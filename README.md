@@ -222,7 +222,7 @@ one script in `bin/`, or one line of config.
 | hyprlock, hypridle | swaylock, swayidle (screensaver 4 min → lock 5 → screen off 10) | `ray idle` |
 | screensaver | a sun drifting in theme colours | `ray screensaver` |
 | hyprsunset night light | `wlsunset` | `Super+Ctrl+N` |
-| idle-lock toggle, do not disturb, toggle bar, gaps, transparency | same, with bar indicators | `Super+Ctrl+I`, `Super+Ctrl+,`, `Super+Shift+Space`, `Super+Shift+Backspace`, `Super+Backspace` |
+| idle-lock toggle, do not disturb, toggle bar, gaps, transparency | same; see-through is per window, gaps come back at your size | `Super+Ctrl+I`, `Super+Ctrl+,`, `Super+Shift+Space`, `Super+Shift+Backspace`, `Super+Backspace` |
 | screenshots + annotate | `grim`/`slurp`, `satty` | `Super+Shift+S`, `Print`, `Shift+Print` |
 | screen recording | `wf-recorder`, `● REC` in the bar | `Super+Alt+R` |
 | colour picker (hyprpicker) | `grim` one pixel → `#hex` on the clipboard | `Super+Shift+C` |
