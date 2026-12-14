@@ -1,0 +1,10 @@
+kb_layout=us,de
+kb_caps=caps:escape
+repeat_rate=50
+mouse_accel=flat
+tap=enabled
+gaps=12
+border=title
+bar_position=bottom
+bar_background=clear
+workspace_layout=tabbed

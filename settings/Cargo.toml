@@ -1,0 +1,17 @@
+[package]
+name = "rayconfig"
+version = "0.1.0"
+edition = "2021"
+description = "Rayconfig's settings engine and settings app"
+license = "MIT"
+publish = false
+
+# No dependencies, on purpose: the binary builds offline from the official
+# `rust` package, and there is nothing to audit but this directory.
+[dependencies]
+
+[profile.release]
+opt-level = 2
+strip = true
+lto = true
+panic = "abort"

@@ -11,3 +11,4 @@ dots/sway/config.d/90-local.conf
 __pycache__/
 dots/swaylock/config
 dots/sway/config.d/85-settings.conf
+settings/target/
